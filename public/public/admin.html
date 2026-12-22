@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Добавить событие</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="form-box" style="max-width:600px;">
+        <h1>Новое событие</h1>
+        <form onsubmit="handleAddEvent(event)">
+            <label>Название</label>
+            <input type="text" name="title" required>
+            <label>Категория</label>
+            <select name="category">
+                <option value="Мастер-класс">Мастер-класс</option>
+                <option value="Хакатон">Хакатон</option>
+                <option value="Фестиваль">Фестиваль</option>
+                <option value="Киберспорт">Киберспорт</option>
+            </select>
+            <label>Дата</label>
+            <input type="date" name="date" required>
+            <label>Время</label>
+            <input type="text" name="time" required placeholder="14:00">
+            <label>Цвет в календаре</label>
+            <select name="color">
+                <option value="white">Белый — не записан</option>
+                <option value="green">Зелёный — записан</option>
+                <option value="purple">Фиолетовый — ишитр</option>
+            </select>
+            <label>Описание</label>
+            <textarea name="description" rows="3"></textarea>
+            <label>Цена</label>
+            <input type="text" name="price" placeholder="Бесплатно">
+            <label>Ссылка на картинку</label>
+            <input type="text" name="image_url" placeholder="https://...">
+            <label>Максимум мест</label>
+            <input type="number" name="max_attendees" value="50" required>
+            <button type="submit">Опубликовать</button>
+        </form>
+        <div class="link"><a href="/organizer">← Назад</a></div>
+    </div>
+    <script src="/app.js"></script>
+</body>
+</html>

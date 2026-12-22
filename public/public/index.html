@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Политех Events</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div id="navbar" class="navbar"></div>
+    <div class="container">
+        <h1 class="header-title">Привет! 👋</h1>
+
+        <div class="calendar-box">
+            <div class="cal-header">
+                <div class="cal-title" id="cal-month-year">Декабрь 2026</div>
+                <div class="cal-controls">
+                    <button onclick="changeMonth(-1)" class="cal-arrow">◀</button>
+                    <button onclick="goToday()" class="cal-today">Сегодня</button>
+                    <button onclick="changeMonth(1)" class="cal-arrow">▶</button>
+                </div>
+                <div class="cal-legend">
+                    <span><span class="dot" style="background:white;"></span>Не записан</span>
+                    <span><span class="dot" style="background:#c6ff00;"></span>Записан</span>
+                    <span><span class="dot" style="background:#8a2be2;"></span>ИШИТР</span>
+                </div>
+            </div>
+            <div class="cal-weekdays">
+                <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+            </div>
+            <div class="cal-grid" id="cal-grid"></div>
+        </div>
+
+        <div class="section-title">
+            <span>Ближайшие события</span>
+            <a href="/catalog">Смотреть все →</a>
+        </div>
+        <div class="events-grid" id="events-grid"></div>
+    </div>
+    <script src="/app.js"></script>
+    <script>renderNavbar('home'); renderCalendar(); renderHome();</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Каталог афиш</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div id="navbar" class="navbar"></div>
+    <div class="container">
+        <h1 class="header-title">Каталог афиш</h1>
+        <div class="filter-bar">
+            <a href="/catalog" class="filter-btn">Все</a>
+            <a href="/catalog?category=Мастер-класс" class="filter-btn">Мастер-классы</a>
+            <a href="/catalog?category=Хакатон" class="filter-btn">Хакатоны</a>
+            <a href="/catalog?category=Киберспорт" class="filter-btn">Киберспорт</a>
+        </div>
+        <div class="events-grid" id="events-grid"></div>
+    </div>
+    <script src="/app.js"></script>
+    <script>renderNavbar('catalog'); renderCatalog();</script>
+</body>
+</html>
