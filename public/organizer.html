@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Панель организатора</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div id="navbar" class="navbar"></div>
+    <div class="container">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:30px;">
+            <h1 class="header-title" style="margin:0;">Панель организатора</h1>
+            <a href="/admin" class="auth-btn" style="padding:12px 24px;border-radius:12px;">+ Создать мероприятие</a>
+        </div>
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-title">Всего мероприятий</div><div class="stat-value" id="stat-events">0</div></div>
+            <div class="stat-card"><div class="stat-title">Всего записей</div><div class="stat-value" id="stat-attendees">0</div></div>
+            <div class="stat-card"><div class="stat-title">Средняя посещаемость</div><div class="stat-value">85%</div></div>
+        </div>
+        <h2 style="margin-bottom:20px;font-size:20px;">Мои мероприятия</h2>
+        <div class="table-container">
+            <table>
+                <thead><tr><th>Название</th><th>Дата</th><th>Категория</th><th>Записей</th><th>Статус</th></tr></thead>
+                <tbody id="events-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+    <script src="/app.js"></script>
+    <script>renderNavbar('organizer'); renderOrganizer();</script>
+</body>
+</html>

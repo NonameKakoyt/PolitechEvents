@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Вход</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <div class="form-box">
+        <h1>Вход</h1>
+        <form onsubmit="handleLogin(event)">
+            <label>Логин</label>
+            <input type="text" name="username" required>
+            <label>Пароль</label>
+            <input type="password" name="password" required>
+            <button type="submit">Войти</button>
+        </form>
+        <div class="link"><a href="/register">Нет аккаунта? Зарегистрироваться</a></div>
+        <div class="link"><a href="/" style="color:#888;">← На главную</a></div>
+    </div>
+    <script>
+        async function handleLogin(e) {
+            e.preventDefault();
+            const f = e.target;
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: f.username.value, password: f.password.value })
+            });
+            const data = await res.json();
+            if (res.ok) window.location.href = data.role === 'organizer' ? '/organizer' : '/';
+            else alert(data.error || 'Ошибка');
+        }
+    </script>
+</body>
+</html>
