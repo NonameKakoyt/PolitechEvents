@@ -71,6 +71,7 @@ body { background-color: #121212; color: white; font-family: 'Inter', sans-serif
 .event-title { font-size: 16px; font-weight: 800; margin-bottom: 15px; line-height: 1.3; flex: 1; }
 .event-footer { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #888; }
 .btn-join { background: #c6ff00; color: black; text-decoration: none; padding: 8px 15px; border-radius: 20px; font-weight: 800; font-size: 12px; border: none; cursor: pointer; }
+.btn-join.outline { background: transparent; border: 1px solid #c6ff00; color: #c6ff00; }
 
 .filter-bar { display: flex; gap: 10px; margin-bottom: 30px; flex-wrap: wrap; }
 .filter-btn { background: #1e1e1e; border: 1px solid #333; color: #ccc; padding: 10px 20px; border-radius: 20px; cursor: pointer; text-decoration: none; font-size: 14px; transition: 0.2s; }
@@ -93,7 +94,7 @@ td { padding: 15px; border-bottom: 1px solid #2a2a2a; font-size: 14px; }
 .form-box { max-width: 500px; margin: 50px auto; background: #1e1e1e; padding: 40px; border-radius: 20px; }
 .form-box h1 { color: #c6ff00; margin-bottom: 20px; text-align: center; }
 .form-box label { display: block; margin-bottom: 5px; font-size: 14px; color: #aaa; }
-.form-box input, .form-box select { width: 100%; padding: 12px; margin-bottom: 20px; background: #2a2a2a; border: 1px solid #444; color: white; border-radius: 8px; outline: none; }
+.form-box input, .form-box select, .form-box textarea { width: 100%; padding: 12px; margin-bottom: 20px; background: #2a2a2a; border: 1px solid #444; color: white; border-radius: 8px; outline: none; font-family: 'Inter'; }
 .form-box button { background: #c6ff00; color: black; padding: 15px; border: none; border-radius: 8px; font-weight: 800; cursor: pointer; width: 100%; font-size: 16px; text-transform: uppercase; }
 .form-box button:hover { background: #aadd00; }
 .form-box .link { text-align: center; margin-top: 20px; }
@@ -116,6 +117,18 @@ td { padding: 15px; border-bottom: 1px solid #2a2a2a; font-size: 14px; }
     white-space: pre-line;
     line-height: 1.5;
 }
+.notif-popup .notif-close {
+    background: #c6ff00;
+    color: black;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 10px;
+    font-size: 12px;
+}
+.notif-popup .notif-close:hover { background: #aadd00; }
 @keyframes slideIn {
     from { transform: translateX(100%); opacity: 0; }
     to { transform: translateX(0); opacity: 1; }

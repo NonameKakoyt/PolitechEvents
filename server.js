@@ -49,8 +49,11 @@ async function initDb() {
         time TEXT,
         price TEXT,
         image_url TEXT,
-        day_num TEXT,
+        day_num INTEGER,
+        month_num INTEGER,
+        year_num INTEGER,
         color TEXT DEFAULT 'white',
+        description TEXT,
         max_attendees INTEGER DEFAULT 100,
         organizer_id INTEGER
     )`);
@@ -74,10 +77,13 @@ async function initDb() {
 
 app.get('/api/events', (req, res) => {
     const { q, category } = req.query;
+    const userId = req.session.userId || 0;
+
     let query = `SELECT e.*, 
-        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) as attendees_count
+        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) as attendees_count,
+        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.user_id = ?) as is_registered
         FROM events e`;
-    let params = [];
+    let params = [userId];
     let conditions = [];
 
     if (q) {
@@ -99,22 +105,66 @@ app.get('/api/events', (req, res) => {
     res.json(rows);
 });
 
+app.get('/api/events/:id', (req, res) => {
+    const id = parseInt(req.params.id);
+    const userId = req.session.userId || 0;
+
+    const stmt = db.prepare(`SELECT e.*, 
+        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) as attendees_count,
+        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.user_id = ?) as is_registered
+        FROM events e WHERE e.id = ?`);
+    stmt.bind([userId, id]);
+    if (!stmt.step()) {
+        stmt.free();
+        return res.status(404).json({ error: 'мероприятие не найдено' });
+    }
+    const event = stmt.getAsObject();
+    stmt.free();
+    res.json(event);
+});
+
 app.post('/api/events', (req, res) => {
     if (!req.session.userId || req.session.role !== 'organizer') {
         return res.status(403).json({ error: 'только организаторы могут создавать мероприятия' });
     }
 
-    const { title, category, date, time, price, image_url, day_num, color, max_attendees } = req.body;
+    const { title, category, date, time, price, image_url, day_num, month_num, year_num, color, description, max_attendees } = req.body;
 
     db.run(
-        `INSERT INTO events (title, category, date, time, price, image_url, day_num, color, max_attendees, organizer_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [title, category, date, time, price, image_url || '', day_num, color || 'white', max_attendees || 100, req.session.userId]
+        `INSERT INTO events (title, category, date, time, price, image_url, day_num, month_num, year_num, color, description, max_attendees, organizer_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [title, category, date, time, price, image_url || '', day_num, month_num, year_num, color || 'white', description || '', max_attendees || 100, req.session.userId]
     );
 
     const id = db.exec('SELECT last_insert_rowid() as id')[0].values[0][0];
     saveDb();
     res.json({ id, success: true });
+});
+
+app.delete('/api/events/:id', (req, res) => {
+    if (!req.session.userId || req.session.role !== 'organizer') {
+        return res.status(403).json({ error: 'только организаторы могут удалять мероприятия' });
+    }
+
+    const id = parseInt(req.params.id);
+
+    const stmtCheck = db.prepare('SELECT organizer_id FROM events WHERE id = ?');
+    stmtCheck.bind([id]);
+    if (!stmtCheck.step()) {
+        stmtCheck.free();
+        return res.status(404).json({ error: 'мероприятие не найдено' });
+    }
+    const event = stmtCheck.getAsObject();
+    stmtCheck.free();
+
+    if (event.organizer_id !== req.session.userId) {
+        return res.status(403).json({ error: 'вы можете удалять только свои мероприятия' });
+    }
+
+    db.run('DELETE FROM registrations WHERE event_id = ?', [id]);
+    db.run('DELETE FROM events WHERE id = ?', [id]);
+    saveDb();
+    res.json({ success: true });
 });
 
 app.post('/api/register-event/:id', (req, res) => {
@@ -154,11 +204,34 @@ app.post('/api/register-event/:id', (req, res) => {
     res.json({ success: true });
 });
 
+app.delete('/api/register-event/:id', (req, res) => {
+    if (!req.session.userId) {
+        return res.status(401).json({ error: 'войдите в аккаунт' });
+    }
+
+    const eventId = parseInt(req.params.id);
+    const userId = req.session.userId;
+
+    const stmt = db.prepare('SELECT * FROM registrations WHERE user_id = ? AND event_id = ?');
+    stmt.bind([userId, eventId]);
+    if (!stmt.step()) {
+        stmt.free();
+        return res.status(400).json({ error: 'вы не записаны на это мероприятие' });
+    }
+    stmt.free();
+
+    db.run('DELETE FROM registrations WHERE user_id = ? AND event_id = ?', [userId, eventId]);
+    saveDb();
+    res.json({ success: true });
+});
+
 app.get('/api/my-registrations', (req, res) => {
     if (!req.session.userId) return res.status(401).json({ error: 'войдите в аккаунт' });
 
     const stmt = db.prepare(`
-        SELECT e.* FROM events e
+        SELECT e.*, 
+        (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) as attendees_count
+        FROM events e
         JOIN registrations r ON r.event_id = e.id
         WHERE r.user_id = ?
     `);
@@ -247,6 +320,7 @@ app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'log
 app.get('/register', (req, res) => res.sendFile(path.join(__dirname, 'public', 'register.html')));
 app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin.html')));
 app.get('/profile', (req, res) => res.sendFile(path.join(__dirname, 'public', 'profile.html')));
+app.get('/event/:id', (req, res) => res.sendFile(path.join(__dirname, 'public', 'event.html')));
 
 initDb().then(() => {
     app.listen(PORT, () => {

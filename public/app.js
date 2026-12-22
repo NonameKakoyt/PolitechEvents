@@ -46,10 +46,7 @@ async function renderNavbar(activePage) {
 
 async function showNotifications() {
     const events = await fetch('/api/events').then(r => r.json());
-    if (events.length === 0) {
-        showPopup('пока нет событий');
-        return;
-    }
+    if (events.length === 0) { showPopup('пока нет событий'); return; }
     const latest = events.slice(0, 3);
     const text = 'новые события:\n' + latest.map(e => '• ' + e.title + ' — ' + e.date).join('\n');
     showPopup(text);
@@ -58,13 +55,11 @@ async function showNotifications() {
 function showPopup(text) {
     const old = document.querySelector('.notif-popup');
     if (old) old.remove();
-
     const popup = document.createElement('div');
     popup.className = 'notif-popup';
-    popup.innerText = text;
+    popup.innerHTML = `<div>${text}</div><button class="notif-close" onclick="this.parentElement.remove()">прочитать</button>`;
     document.body.appendChild(popup);
-
-    setTimeout(() => popup.remove(), 4000);
+    setTimeout(() => { if (popup.parentElement) popup.remove(); }, 8000);
 }
 
 async function logout() {
@@ -72,15 +67,16 @@ async function logout() {
     window.location.href = '/';
 }
 
-async function registerForEvent(eventId) {
-    const res = await fetch(`/api/register-event/${eventId}`, { method: 'POST' });
+async function toggleRegistration(eventId, isRegistered) {
+    const method = isRegistered ? 'DELETE' : 'POST';
+    const res = await fetch(`/api/register-event/${eventId}`, { method });
     const data = await res.json();
-    if (res.ok) {
-        alert('вы записаны!');
-        location.reload();
-    } else {
-        alert(data.error || 'ошибка');
-    }
+    if (res.ok) { location.reload(); }
+    else { alert(data.error || 'ошибка'); }
+}
+
+function openEventInfo(eventId) {
+    window.location.href = '/event/' + eventId;
 }
 
 let currentYear = new Date().getFullYear();
@@ -102,10 +98,7 @@ async function renderCalendar() {
     const isCurrentMonth = today.getFullYear() === currentYear && today.getMonth() === currentMonth;
 
     let html = '';
-
-    for (let i = 0; i < offset; i++) {
-        html += `<div class="cal-day other-month"></div>`;
-    }
+    for (let i = 0; i < offset; i++) html += `<div class="cal-day other-month"></div>`;
 
     for (let day = 1; day <= daysInMonth; day++) {
         const dayEvents = events.filter(e =>
@@ -114,22 +107,19 @@ async function renderCalendar() {
             parseInt(e.year_num) === currentYear
         );
         const isToday = isCurrentMonth && today.getDate() === day;
-
         html += `<div class="cal-day ${isToday ? 'today' : ''}"><span class="day-num">${day}</span>`;
         dayEvents.forEach(ev => {
-            const bg = ev.color === 'bg-lime' ? '#c6ff00' : ev.color === 'bg-purple' ? '#8a2be2' : 'white';
-            const fg = ev.color === 'bg-purple' ? 'white' : 'black';
-            html += `<div class="event-badge" style="background:${bg};color:${fg}">${ev.title}<br>${ev.time}</div>`;
+            let bg, fg;
+            if (ev.color === 'purple') { bg = '#8a2be2'; fg = 'white'; }
+            else if (ev.is_registered) { bg = '#c6ff00'; fg = 'black'; }
+            else { bg = 'white'; fg = 'black'; }
+            html += `<div class="event-badge" style="background:${bg};color:${fg};cursor:pointer" onclick="openEventInfo(${ev.id})">${ev.title}<br>${ev.time}</div>`;
         });
         html += `</div>`;
     }
-
     const totalCells = offset + daysInMonth;
     const remaining = (7 - (totalCells % 7)) % 7;
-    for (let i = 0; i < remaining; i++) {
-        html += `<div class="cal-day other-month"></div>`;
-    }
-
+    for (let i = 0; i < remaining; i++) html += `<div class="cal-day other-month"></div>`;
     calGrid.innerHTML = html;
 }
 
@@ -150,35 +140,36 @@ function goToday() {
 async function renderHome() {
     const events = await fetch('/api/events').then(r => r.json());
     const recent = events.slice(0, 4);
-
     const grid = document.getElementById('events-grid');
-    if (grid) {
-        if (recent.length === 0) {
-            grid.innerHTML = `<p style="color:#888;">пока нет событий.</p>`;
-        } else {
-            grid.innerHTML = recent.map(ev => `
-                <div class="event-card">
-                    <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=500'}" class="event-img">
-                    <div class="event-body">
-                        <span class="event-cat">${ev.category}</span>
-                        <div class="event-title">${ev.title}</div>
-                        <div class="event-footer">
-                            <span>${ev.date} • ${ev.time}</span>
-                            <span style="color:#888">${ev.attendees_count}/${ev.max_attendees}</span>
-                            <button onclick="registerForEvent(${ev.id})" class="btn-join">записаться</button>
-                        </div>
-                    </div>
-                </div>
-            `).join('');
-        }
+    if (!grid) return;
+
+    if (recent.length === 0) {
+        grid.innerHTML = `<p style="color:#888;">пока нет событий.</p>`;
+        return;
     }
+    grid.innerHTML = recent.map(ev => {
+        const btnText = ev.is_registered ? 'отписаться' : 'записаться';
+        const btnClass = ev.is_registered ? 'btn-join outline' : 'btn-join';
+        return `
+        <div class="event-card">
+            <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=500'}" class="event-img" style="cursor:pointer" onclick="openEventInfo(${ev.id})">
+            <div class="event-body">
+                <span class="event-cat">${ev.category}</span>
+                <div class="event-title" style="cursor:pointer" onclick="openEventInfo(${ev.id})">${ev.title}</div>
+                <div class="event-footer">
+                    <span>${ev.date} • ${ev.time}</span>
+                    <span style="color:#888">${ev.attendees_count}/${ev.max_attendees}</span>
+                    <button onclick="toggleRegistration(${ev.id}, ${!!ev.is_registered})" class="${btnClass}">${btnText}</button>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
 }
 
 async function renderCatalog() {
     const params = new URLSearchParams(window.location.search);
     const q = params.get('q') || '';
     const category = params.get('category') || '';
-
     let url = '/api/events?';
     if (q) url += `q=${encodeURIComponent(q)}&`;
     if (category) url += `category=${encodeURIComponent(category)}`;
@@ -192,30 +183,36 @@ async function renderCatalog() {
             <h2>ничего не найдено 😔</h2>
             <p>попробуйте изменить поисковый запрос или фильтры.</p>
         </div>`;
-    } else {
-        grid.innerHTML = events.map(ev => `
-            <div class="event-card">
-                <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=500'}" class="event-img">
-                <div class="event-body">
-                    <span class="event-cat">${ev.category}</span>
-                    <div class="event-title">${ev.title}</div>
-                    <div class="event-footer">
-                        <span>${ev.date} • ${ev.time}</span>
-                        <span style="color:#888">${ev.attendees_count}/${ev.max_attendees}</span>
-                        <button onclick="registerForEvent(${ev.id})" class="btn-join">записаться</button>
-                    </div>
+        return;
+    }
+    grid.innerHTML = events.map(ev => {
+        const btnText = ev.is_registered ? 'отписаться' : 'записаться';
+        const btnClass = ev.is_registered ? 'btn-join outline' : 'btn-join';
+        return `
+        <div class="event-card">
+            <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=500'}" class="event-img" style="cursor:pointer" onclick="openEventInfo(${ev.id})">
+            <div class="event-body">
+                <span class="event-cat">${ev.category}</span>
+                <div class="event-title" style="cursor:pointer" onclick="openEventInfo(${ev.id})">${ev.title}</div>
+                <div class="event-footer">
+                    <span>${ev.date} • ${ev.time}</span>
+                    <span style="color:#888">${ev.attendees_count}/${ev.max_attendees}</span>
+                    <button onclick="toggleRegistration(${ev.id}, ${!!ev.is_registered})" class="${btnClass}">${btnText}</button>
                 </div>
             </div>
-        `).join('');
-    }
+        </div>`;
+    }).join('');
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        const href = btn.getAttribute('href');
+        const urlCat = new URLSearchParams(href.split('?')[1] || '').get('category') || '';
+        if (urlCat === category) btn.classList.add('active');
+    });
 }
 
 async function renderOrganizer() {
     const res = await fetch('/api/organizer/stats');
-    if (res.status === 403) {
-        window.location.href = '/login';
-        return;
-    }
+    if (res.status === 403) { window.location.href = '/login'; return; }
     const data = await res.json();
 
     document.getElementById('stat-events').textContent = data.totalEvents;
@@ -223,7 +220,7 @@ async function renderOrganizer() {
 
     const tbody = document.getElementById('events-tbody');
     if (data.events.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#888;padding:30px;">вы еще не создали ни одного мероприятия.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#888;padding:30px;">вы еще не создали ни одного мероприятия.</td></tr>`;
     } else {
         tbody.innerHTML = data.events.map(ev => `
             <tr>
@@ -232,35 +229,66 @@ async function renderOrganizer() {
                 <td>${ev.category}</td>
                 <td>${ev.attendees_count}/${ev.max_attendees}</td>
                 <td><span class="status status-active">активно</span></td>
+                <td><button onclick="deleteEvent(${ev.id})" style="background:#ff4444;color:white;border:none;padding:6px 12px;border-radius:8px;cursor:pointer">удалить</button></td>
             </tr>
         `).join('');
     }
 }
 
+async function deleteEvent(eventId) {
+    if (!confirm('удалить мероприятие?')) return;
+    const res = await fetch(`/api/events/${eventId}`, { method: 'DELETE' });
+    if (res.ok) { renderOrganizer(); }
+    else { const err = await res.json(); alert(err.error || 'ошибка'); }
+}
+
 async function renderMyRegistrations() {
     const res = await fetch('/api/my-registrations');
-    if (res.status === 401) {
-        window.location.href = '/login';
-        return;
-    }
+    if (res.status === 401) { window.location.href = '/login'; return; }
     const events = await res.json();
     const grid = document.getElementById('events-grid');
     if (events.length === 0) {
         grid.innerHTML = `<p style="color:#888;">вы еще не записались ни на одно мероприятие.</p>`;
-    } else {
-        grid.innerHTML = events.map(ev => `
-            <div class="event-card">
-                <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=500'}" class="event-img">
-                <div class="event-body">
-                    <span class="event-cat">${ev.category}</span>
-                    <div class="event-title">${ev.title}</div>
-                    <div class="event-footer">
-                        <span>${ev.date} • ${ev.time}</span>
-                    </div>
+        return;
+    }
+    grid.innerHTML = events.map(ev => `
+        <div class="event-card">
+            <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=500'}" class="event-img">
+            <div class="event-body">
+                <span class="event-cat">${ev.category}</span>
+                <div class="event-title">${ev.title}</div>
+                <div class="event-footer">
+                    <span>${ev.date} • ${ev.time}</span>
+                    <button onclick="toggleRegistration(${ev.id}, true)" class="btn-join outline">отписаться</button>
                 </div>
             </div>
-        `).join('');
+        </div>
+    `).join('');
+}
+
+async function renderEventInfo() {
+    const path = window.location.pathname;
+    const id = path.split('/').pop();
+    const res = await fetch('/api/events/' + id);
+    if (!res.ok) {
+        document.getElementById('event-container').innerHTML = '<p style="color:white;text-align:center;">мероприятие не найдено</p>';
+        return;
     }
+    const ev = await res.json();
+    const container = document.getElementById('event-container');
+    const btnText = ev.is_registered ? 'отписаться' : 'записаться';
+    const btnClass = ev.is_registered ? 'btn-join outline' : 'btn-join';
+
+    container.innerHTML = `
+        <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800'}" style="width:100%;max-height:400px;object-fit:cover;border-radius:20px;margin-bottom:20px;">
+        <span class="event-cat">${ev.category}</span>
+        <h1 style="font-size:32px;margin:15px 0;">${ev.title}</h1>
+        <p style="color:#888;margin-bottom:10px;">${ev.date} • ${ev.time}</p>
+        <p style="color:#888;margin-bottom:10px;">${ev.price}</p>
+        <p style="color:#888;margin-bottom:20px;">записано: ${ev.attendees_count}/${ev.max_attendees}</p>
+        <p style="line-height:1.6;margin-bottom:25px;">${ev.description || 'описание отсутствует'}</p>
+        <button onclick="toggleRegistration(${ev.id}, ${!!ev.is_registered})" class="${btnClass}" style="padding:12px 24px;font-size:16px;">${btnText}</button>
+    `;
 }
 
 async function handleAddEvent(e) {
@@ -279,6 +307,7 @@ async function handleAddEvent(e) {
         month_num: parseInt(m),
         year_num: parseInt(y),
         color: f.color.value,
+        description: f.description.value,
         max_attendees: parseInt(f.max_attendees.value) || 50
     };
 
@@ -287,12 +316,6 @@ async function handleAddEvent(e) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
     });
-
-    if (res.ok) {
-        alert('мероприятие добавлено!');
-        window.location.href = '/organizer';
-    } else {
-        const err = await res.json();
-        alert(err.error || 'ошибка');
-    }
+    if (res.ok) { window.location.href = '/organizer'; }
+    else { const err = await res.json(); alert(err.error || 'ошибка'); }
 }
