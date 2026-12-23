@@ -3,13 +3,27 @@ async function checkAuth() {
     return res.json();
 }
 
+function getReadEvents() {
+    return JSON.parse(localStorage.getItem('readEvents') || '[]');
+}
+
+function markEventRead(id) {
+    const read = getReadEvents();
+    if (!read.includes(id)) {
+        read.push(id);
+        localStorage.setItem('readEvents', JSON.stringify(read));
+    }
+}
+
 async function renderNavbar(activePage) {
     const user = await checkAuth();
     const navbar = document.getElementById('navbar');
     if (!navbar) return;
 
     const events = await fetch('/api/events').then(r => r.json());
-    const count = events.length;
+    const read = getReadEvents();
+    const unread = events.filter(e => !read.includes(e.id));
+    const count = unread.length;
 
     let authButtons = '';
     if (user.loggedIn) {
@@ -29,6 +43,8 @@ async function renderNavbar(activePage) {
         ? `<a href="/organizer" class="${activePage === 'organizer' ? 'active' : ''}">Я — Организатор</a>`
         : '';
 
+    const badgeHtml = count > 0 ? `<span class="badge">${count}</span>` : '';
+
     navbar.innerHTML = `
         <a href="/" class="logo">Политех<span>Events</span></a>
         <div class="nav-links">
@@ -38,7 +54,7 @@ async function renderNavbar(activePage) {
         </div>
         <div class="nav-actions">
             <input type="text" class="search-bar" placeholder="Поиск..." onkeypress="if(event.key==='Enter') window.location='/catalog?q='+this.value">
-            <button class="icon-btn" onclick="showNotifications()">🔔<span class="badge">${count}</span></button>
+            <button class="icon-btn" onclick="showNotifications()">🔔${badgeHtml}</button>
             ${authButtons}
         </div>
     `;
@@ -46,20 +62,51 @@ async function renderNavbar(activePage) {
 
 async function showNotifications() {
     const events = await fetch('/api/events').then(r => r.json());
-    if (events.length === 0) { showPopup('пока нет событий'); return; }
-    const latest = events.slice(0, 3);
+    if (events.length === 0) {
+        showPopup('пока нет событий', null);
+        return;
+    }
+    const read = getReadEvents();
+    const unread = events.filter(e => !read.includes(e.id));
+
+    if (unread.length === 0) {
+        showPopup('все уведомления прочитаны', null);
+        return;
+    }
+
+    const latest = unread.slice(0, 3);
     const text = 'новые события:\n' + latest.map(e => '• ' + e.title + ' — ' + e.date).join('\n');
-    showPopup(text);
+    const ids = latest.map(e => e.id);
+    showPopup(text, ids);
 }
 
-function showPopup(text) {
+function showPopup(text, ids) {
     const old = document.querySelector('.notif-popup');
     if (old) old.remove();
+
     const popup = document.createElement('div');
     popup.className = 'notif-popup';
-    popup.innerHTML = `<div>${text}</div><button class="notif-close" onclick="this.parentElement.remove()">прочитать</button>`;
+
+    if (ids && ids.length > 0) {
+        popup.innerHTML = `<div>${text}</div>
+            <button class="notif-close" onclick="markAllReadAndClose(${JSON.stringify(ids).replace(/"/g, '&quot;')})">прочитать</button>`;
+    } else {
+        popup.innerHTML = `<div>${text}</div>
+            <button class="notif-close" onclick="this.parentElement.remove()">закрыть</button>`;
+    }
+
     document.body.appendChild(popup);
-    setTimeout(() => { if (popup.parentElement) popup.remove(); }, 8000);
+
+    setTimeout(() => {
+        if (popup.parentElement) popup.remove();
+    }, 8000);
+}
+
+function markAllReadAndClose(ids) {
+    ids.forEach(id => markEventRead(id));
+    const popup = document.querySelector('.notif-popup');
+    if (popup) popup.remove();
+    renderNavbar('home');
 }
 
 async function logout() {
@@ -109,10 +156,8 @@ async function renderCalendar() {
         const isToday = isCurrentMonth && today.getDate() === day;
         html += `<div class="cal-day ${isToday ? 'today' : ''}"><span class="day-num">${day}</span>`;
         dayEvents.forEach(ev => {
-            let bg, fg;
+            let bg = '#c6ff00', fg = 'black';
             if (ev.color === 'purple') { bg = '#8a2be2'; fg = 'white'; }
-            else if (ev.is_registered) { bg = '#c6ff00'; fg = 'black'; }
-            else { bg = 'white'; fg = 'black'; }
             html += `<div class="event-badge" style="background:${bg};color:${fg};cursor:pointer" onclick="openEventInfo(${ev.id})">${ev.title}<br>${ev.time}</div>`;
         });
         html += `</div>`;
@@ -139,7 +184,13 @@ function goToday() {
 
 async function renderHome() {
     const events = await fetch('/api/events').then(r => r.json());
-    const recent = events.slice(0, 4);
+    const now = new Date();
+    const future = events.filter(e => {
+        const d = new Date(e.year_num, e.month_num - 1, e.day_num);
+        return d >= now;
+    }).sort((a, b) => new Date(a.year_num, a.month_num - 1, a.day_num) - new Date(b.year_num, b.month_num - 1, b.day_num));
+
+    const recent = future.slice(0, 4);
     const grid = document.getElementById('events-grid');
     if (!grid) return;
 
@@ -152,7 +203,7 @@ async function renderHome() {
         const btnClass = ev.is_registered ? 'btn-join outline' : 'btn-join';
         return `
         <div class="event-card">
-            <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=500'}" class="event-img" style="cursor:pointer" onclick="openEventInfo(${ev.id})">
+            <img src="${ev.image_url || 'https://picsum.photos/seed/event' + ev.id + '/600/300'}" class="event-img" style="cursor:pointer" onclick="openEventInfo(${ev.id})">
             <div class="event-body">
                 <span class="event-cat">${ev.category}</span>
                 <div class="event-title" style="cursor:pointer" onclick="openEventInfo(${ev.id})">${ev.title}</div>
@@ -190,7 +241,7 @@ async function renderCatalog() {
         const btnClass = ev.is_registered ? 'btn-join outline' : 'btn-join';
         return `
         <div class="event-card">
-            <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=500'}" class="event-img" style="cursor:pointer" onclick="openEventInfo(${ev.id})">
+            <img src="${ev.image_url || 'https://picsum.photos/seed/event' + ev.id + '/600/300'}" class="event-img" style="cursor:pointer" onclick="openEventInfo(${ev.id})">
             <div class="event-body">
                 <span class="event-cat">${ev.category}</span>
                 <div class="event-title" style="cursor:pointer" onclick="openEventInfo(${ev.id})">${ev.title}</div>
@@ -253,7 +304,7 @@ async function renderMyRegistrations() {
     }
     grid.innerHTML = events.map(ev => `
         <div class="event-card">
-            <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=500'}" class="event-img">
+            <img src="${ev.image_url || 'https://picsum.photos/seed/event' + ev.id + '/600/300'}" class="event-img">
             <div class="event-body">
                 <span class="event-cat">${ev.category}</span>
                 <div class="event-title">${ev.title}</div>
@@ -280,7 +331,7 @@ async function renderEventInfo() {
     const btnClass = ev.is_registered ? 'btn-join outline' : 'btn-join';
 
     container.innerHTML = `
-        <img src="${ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=800'}" style="width:100%;max-height:400px;object-fit:cover;border-radius:20px;margin-bottom:20px;">
+        <img src="${ev.image_url || 'https://picsum.photos/seed/event' + ev.id + '/800/400'}" style="width:100%;max-height:400px;object-fit:cover;border-radius:20px;margin-bottom:20px;">
         <span class="event-cat">${ev.category}</span>
         <h1 style="font-size:32px;margin:15px 0;">${ev.title}</h1>
         <p style="color:#888;margin-bottom:10px;">${ev.date} • ${ev.time}</p>
